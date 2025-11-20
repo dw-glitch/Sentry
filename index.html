@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentry - Cofre de Senhas Seguro</title>
+    <style>
+        :root {
+            --bg-dark: #F4F5F7;      /* Fundo */
+            --bg-panel: #E7E9EC;     /* Cards */
+            --accent: #2D6CDF;       /* Ações / botões principais */
+            --text: #0F1419;         /* Texto primário */
+            --text-dim: #5D6770;     /* Texto secundário */
+            --error: #E74C3C;        /* Fraca / erro */
+            --success: #2ECC71;      /* Forte / sucesso */
+            --warning: #F1C40F;      /* Atenção */
+        }
+        body {
+            background: var(--bg-dark);
+            color: var(--text);
+        }
+        /* Splash Screen */
+        #splash {
+            position: fixed;
+            inset: 0;
+            background: #1E2A38; /* primária escura */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+        }
+        #splash .logo {
+            width: 140px;
+            height: 140px;
+            opacity: 0;
+            animation: splashIn .4s forwards ease-out;
+        }
+        @keyframes splashIn {
+            0% { opacity:0; transform: scale(.98); }
+            100% { opacity:1; transform: scale(1); }
+        }
+        #splash.leave {
+            opacity: 0;
+            transition: opacity .4s ease;
+        }
+        /* Optional: prevent scroll during splash */
+        body.splash-active {
+            overflow: hidden;
+        }
+    </style>
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+    <!-- (Opcional) manifest PWA -->
+    <!-- <link rel="manifest" href="assets/site.webmanifest"> -->
+</head>
+<body>
+    <!-- Splash Screen -->
+    <div id="splash" aria-label="Sentry carregando">
+        <picture>
+            <source srcset="assets/logo.svg" type="image/svg+xml">
+            <img src="assets/logo.png" alt="Logo Sentry" class="logo" width="140" height="140" loading="eager">
+        </picture>
+    </div>
+
+    <!-- Tela 1: Criação da Senha Mestra -->
+    <div id="screen-create-master" class="screen">
+        <div class="container">
+            <div class="card">
+                <h1>Sentry - Criar Cofre</h1>
+                <p class="subtitle">Crie uma senha mestra para proteger seu cofre</p>
+                
+                <div class="input-group">
+                    <label>Senha Mestra</label>
+                    <input type="password" id="create-master-password" placeholder="Digite sua senha mestra">
+                </div>
+                
+                <div class="input-group">
+                    <label>Confirmar Senha</label>
+                    <input type="password" id="create-master-confirm" placeholder="Confirme sua senha">
+                </div>
+                
+                <div class="strength-indicator">
+                    <div class="strength-bar">
+                        <div id="strength-fill" class="strength-fill"></div>
+                    </div>
+                    <span id="strength-text" class="strength-text">Digite uma senha</span>
+                </div>
+                
+                <button id="btn-create-vault" class="btn btn-primary">Criar Cofre</button>
+                
+                <div id="create-error" class="error-message"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tela 2: Login -->
+    <div id="screen-login" class="screen hidden">
+        <div class="container">
+            <div class="card">
+                <h1>Sentry - Desbloquear Cofre</h1>
+                <p class="subtitle">Digite sua senha mestra</p>
+                
+                <div class="input-group">
+                    <label>Senha Mestra</label>
+                    <input type="password" id="login-password" placeholder="Digite sua senha mestra">
+                </div>
+                
+                <button id="btn-login" class="btn btn-primary">Desbloquear</button>
+                
+                <div id="login-error" class="error-message"></div>
+                
+                <button id="btn-reset-vault" class="btn-text">Resetar Cofre (Apaga Tudo)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tela 3: Cofre Principal -->
+    <div id="screen-vault" class="screen hidden">
+        <div class="header">
+            <img src="assets/logo.png" alt="Sentry" style="height:40px;width:40px;border-radius:8px;object-fit:cover;">
+            <h1>Sentry - Meu Cofre</h1>
+            <div class="header-actions">
+                <button id="btn-export" class="btn btn-secondary" title="Exportar Backup">📤</button>
+                <button id="btn-lock" class="btn btn-secondary" title="Bloquear">🔒</button>
+            </div>
+        </div>
+        
+        <div class="container">
+            <div class="search-bar">
+                <input type="text" id="search-input" placeholder="🔍 Buscar senha...">
+            </div>
+            
+            <div class="action-buttons">
+                <button id="btn-add-password" class="btn btn-primary">➕ Adicionar Senha</button>
+                <button id="btn-generate" class="btn btn-accent">⚡ Gerar Senha</button>
+            </div>
+            
+            <div id="vault-list" class="vault-list">
+                <div class="empty-state">
+                    <p>Nenhuma senha salva ainda</p>
+                    <p class="subtitle">Adicione sua primeira senha</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tela 4: Adicionar/Editar Senha -->
+    <div id="screen-edit" class="screen hidden">
+        <div class="header">
+            <button id="btn-back-vault" class="btn btn-secondary">← Voltar</button>
+            <h1 id="edit-title">Sentry - Adicionar Senha</h1>
+        </div>
+        
+        <div class="container">
+            <div class="card">
+                <div class="input-group">
+                    <label>Nome do Serviço</label>
+                    <input type="text" id="edit-service" placeholder="Ex: Gmail">
+                </div>
+                
+                <div class="input-group">
+                    <label>Login/Email</label>
+                    <input type="text" id="edit-login" placeholder="usuario@email.com">
+                </div>
+                
+                <div class="input-group">
+                    <label>Senha</label>
+                    <div class="password-input-group">
+                        <input type="password" id="edit-password" placeholder="Senha">
+                        <button id="btn-toggle-edit-password" class="btn-icon">👁️</button>
+                        <button id="btn-generate-in-edit" class="btn-icon">⚡</button>
+                    </div>
+                </div>
+                
+                <div class="input-group">
+                    <label>Notas (opcional)</label>
+                    <textarea id="edit-notes" placeholder="Observações adicionais" rows="3"></textarea>
+                </div>
+                
+                <button id="btn-save-password" class="btn btn-primary">💾 Salvar</button>
+                <div id="edit-error" class="error-message"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Geração de Senha -->
+    <div id="generator-modal" class="modal hidden">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>⚡ Gerador de Senhas</h2>
+                <button id="btn-close-generator" class="btn-close">✕</button>
+            </div>
+            
+            <div class="generated-password-display">
+                <input type="text" id="generated-password" readonly>
+                <button id="btn-copy-generated" class="btn-icon">📋</button>
+            </div>
+            
+            <div class="generator-options">
+                <div class="option-row">
+                    <label>Tamanho: <span id="length-value">16</span></label>
+                    <input type="range" id="length-slider" min="6" max="32" value="16">
+                </div>
+                
+                <div class="option-row">
+                    <label><input type="checkbox" id="opt-uppercase" checked> Maiúsculas (A-Z)</label>
+                </div>
+                
+                <div class="option-row">
+                    <label><input type="checkbox" id="opt-lowercase" checked> Minúsculas (a-z)</label>
+                </div>
+                
+                <div class="option-row">
+                    <label><input type="checkbox" id="opt-numbers" checked> Números (0-9)</label>
+                </div>
+                
+                <div class="option-row">
+                    <label><input type="checkbox" id="opt-symbols" checked> Símbolos (!@#$%)</label>
+                </div>
+            </div>
+            
+            <div class="strength-indicator">
+                <div class="strength-bar">
+                    <div id="gen-strength-fill" class="strength-fill"></div>
+                </div>
+                <span id="gen-strength-text" class="strength-text">Forte</span>
+            </div>
+            
+            <button id="btn-regenerate" class="btn btn-accent">🔄 Gerar Novamente</button>
+        </div>
+    </div>
+
+    <!-- Toast de Notificação -->
+    <div id="toast" class="toast hidden"></div>
+
+    <script src="crypto.js"></script>
+    <script src="storage.js"></script>
+    <script src="ui.js"></script>
+    <script src="main.js"></script>
+    <script>
+        // Splash logic
+        document.addEventListener('DOMContentLoaded', () => {
+            document.body.classList.add('splash-active');
+            const splash = document.getElementById('splash');
+            // Fade out start after ~1.1s (0.4 in + 0.3 settle + buffer) then remove
+            setTimeout(() => {
+                splash.classList.add('leave');
+                document.body.classList.remove('splash-active');
+                setTimeout(() => splash.remove(), 400); // match fade out duration
+            }, 1100); // total ≈ 1.5s including fade out
+        });
+    </script>
+</body>
+</html>
